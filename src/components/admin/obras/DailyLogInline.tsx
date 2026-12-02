@@ -76,6 +76,31 @@ const SERVICE_STATUS_OPTIONS: Exclude<DailyLogServiceStatus, null>[] = [
   "Parado",
 ];
 
+interface RascunhoDiario {
+  notes: string;
+  planning: string;
+  services: DailyLogService[];
+  workers: DailyLogWorker[];
+}
+
+function lerRascunhoDiario(key: string): RascunhoDiario | null {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const r = JSON.parse(raw) as Partial<RascunhoDiario>;
+    if (
+      typeof r.notes !== "string" ||
+      typeof r.planning !== "string" ||
+      !Array.isArray(r.services) ||
+      !Array.isArray(r.workers)
+    )
+      return null;
+    return r as RascunhoDiario;
+  } catch {
+    return null;
+  }
+}
+
 const mondayIso = () =>
   format(startOfWeek(new Date(), { weekStartsOn: 1 }), "yyyy-MM-dd");
 
@@ -98,6 +123,14 @@ export function DailyLogInline({
   const [services, setServices] = useState<DailyLogService[]>([]);
   const [workers, setWorkers] = useState<DailyLogWorker[]>([]);
 
+  // ----- rascunho no aparelho (por obra + semana) -----
+  const draftKey = `bwild-draft-dailylog-${projectId}-${logDate}`;
+  /** Conteúdo vindo do servidor, serializado, para saber se há algo não salvo. */
+  const servidorRef = useRef("");
+  /** Chave cujo dado já foi carregado — evita gravar o estado de outra data. */
+  const carregadoRef = useRef<string | null>(null);
+  const [rascunhoRecuperado, setRascunhoRecuperado] = useState(false);
+
   // sincroniza com o dado carregado
   useEffect(() => {
     if (data) {
@@ -115,10 +148,79 @@ export function DailyLogInline({
         setNotes(raw);
         setPlanning("");
       }
+      const servidor = {
+        notes: raw.includes(sep) ? raw.split(sep)[0] : raw,
+        planning: raw.includes(sep) ? raw.split(sep)[1] : "",
+        services: data.services,
+        workers: data.workers,
+      };
+      servidorRef.current = JSON.stringify(servidor);
       setServices(data.services);
       setWorkers(data.workers);
+
+      // Rascunho deste aparelho: o que foi digitado e não chegou a ser salvo
+      // (página fechada, celular trocou de app) volta por cima do que veio do
+      // servidor.
+      const rascunho = lerRascunhoDiario(draftKey);
+      if (rascunho && JSON.stringify(rascunho) !== servidorRef.current) {
+        setNotes(rascunho.notes);
+        setPlanning(rascunho.planning);
+        setServices(rascunho.services);
+        setWorkers(rascunho.workers);
+        setRascunhoRecuperado(true);
+      } else {
+        setRascunhoRecuperado(false);
+      }
+      carregadoRef.current = draftKey;
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- draftKey muda junto com `data`
   }, [data]);
+
+  // Grava o rascunho a cada mudança (e na hora em que a aba vai para o fundo,
+  // último momento garantido no celular). Igual ao servidor = sem rascunho.
+  const atualRef = useRef("");
+  atualRef.current = JSON.stringify({ notes, planning, services, workers });
+  const gravarRascunho = useCallback(() => {
+    if (carregadoRef.current !== draftKey) return;
+    try {
+      if (atualRef.current === servidorRef.current) localStorage.removeItem(draftKey);
+      else localStorage.setItem(draftKey, atualRef.current);
+    } catch {
+      // armazenamento cheio ou indisponível: segue sem rascunho
+    }
+  }, [draftKey]);
+  useEffect(() => {
+    const t = setTimeout(gravarRascunho, 400);
+    return () => clearTimeout(t);
+  }, [notes, planning, services, workers, gravarRascunho]);
+  useEffect(() => {
+    const aoEsconder = () => {
+      if (document.visibilityState === "hidden") gravarRascunho();
+    };
+    document.addEventListener("visibilitychange", aoEsconder);
+    window.addEventListener("pagehide", gravarRascunho);
+    return () => {
+      document.removeEventListener("visibilitychange", aoEsconder);
+      window.removeEventListener("pagehide", gravarRascunho);
+      // Fechou a linha da obra sem salvar: guarda o que estava escrito.
+      gravarRascunho();
+    };
+  }, [gravarRascunho]);
+
+  const descartarRascunho = () => {
+    try {
+      localStorage.removeItem(draftKey);
+    } catch {
+      // ignora
+    }
+    setRascunhoRecuperado(false);
+    if (!servidorRef.current) return;
+    const servidor = JSON.parse(servidorRef.current) as RascunhoDiario;
+    setNotes(servidor.notes);
+    setPlanning(servidor.planning);
+    setServices(servidor.services);
+    setWorkers(servidor.workers);
+  };
 
   const isSaving = saveMutation.isPending;
 
@@ -244,10 +346,39 @@ export function DailyLogInline({
       services: cleanedServices,
       workers: cleanedWorkers,
     });
+    // Salvou: o rascunho deste aparelho não é mais necessário. Até o dado
+    // novo voltar do servidor, não regrava o que acabou de ser salvo.
+    carregadoRef.current = null;
+    setRascunhoRecuperado(false);
+    try {
+      localStorage.removeItem(draftKey);
+    } catch {
+      // ignora
+    }
   };
 
   return (
     <div className="bg-muted/20 border-l-2 border-l-primary px-2 sm:px-5 py-3 sm:py-4 space-y-3 sm:space-y-4">
+      {rascunhoRecuperado && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground"
+        >
+          <span>
+            Recuperamos o que você tinha escrito e não chegou a salvar. Confira
+            e toque em salvar.
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 text-xs"
+            onClick={descartarRascunho}
+          >
+            Descartar rascunho
+          </Button>
+        </div>
+      )}
       {/* Cabeçalho: data + última atualização */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2 sm:pb-3 border-b border-border/60">
         <div className="flex items-center gap-2 min-w-0">
