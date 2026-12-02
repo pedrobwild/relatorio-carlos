@@ -30,6 +30,7 @@ import {
 import { BotaoPrincipal, DiarioRelatorioCliente } from "@/components/diario/DiarioRelatorioCliente";
 import { Cartao, LinkBotao, Nota, Opcao } from "@/components/diario/DiarioUi";
 import { useAuth } from "@/hooks/useAuth";
+import { lerRascunho, limparRascunho, rascunhoTinhaFotos, salvarRascunho } from "@/lib/diarioObra/rascunho";
 import {
   useDiarioEquipe,
   useDiarioEtapas,
@@ -133,14 +134,65 @@ function Moldura(props: {
 export default function DiarioObra() {
   const { user } = useAuth();
   const online = useIsOnline();
-  const [state, dispatch] = useReducer(diarioReducer, undefined, estadoInicial);
+  const hoje = useMemo(() => hojeISO(), []);
+  const userId = user?.id;
+  // Relato em andamento salvo neste aparelho (aba fechada no meio do
+  // preenchimento): volta de onde parou. Lido uma vez, na montagem.
+  const recuperado = useRef<{ tinhaFotos: boolean } | null>(null);
+  const [state, dispatch] = useReducer(diarioReducer, undefined, () => {
+    const tinhaFotos = rascunhoTinhaFotos(userId);
+    const salvo = lerRascunho(userId, hoje);
+    if (!salvo) return estadoInicial();
+    recuperado.current = { tinhaFotos };
+    return salvo;
+  });
   // Fotos tiradas neste relato: ficam fora do estado (são arquivos).
   const fotos = useRef(new Map<string, Blob>());
+
+  // Grava o rascunho a cada mudança e, de imediato, quando a aba vai para o
+  // fundo — no celular é o último momento garantido antes de o navegador
+  // encerrar a página.
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  useEffect(() => {
+    const t = setTimeout(() => salvarRascunho(userId, state, hoje), 400);
+    return () => clearTimeout(t);
+  }, [state, userId, hoje]);
+  useEffect(() => {
+    const gravarJa = () => salvarRascunho(userId, stateRef.current, hoje);
+    const aoEsconder = () => {
+      if (document.visibilityState === "hidden") gravarJa();
+    };
+    document.addEventListener("visibilitychange", aoEsconder);
+    window.addEventListener("pagehide", gravarJa);
+    return () => {
+      document.removeEventListener("visibilitychange", aoEsconder);
+      window.removeEventListener("pagehide", gravarJa);
+    };
+  }, [userId, hoje]);
+
+  const avisouRecuperado = useRef(false);
+  useEffect(() => {
+    if (avisouRecuperado.current || !recuperado.current) return;
+    avisouRecuperado.current = true;
+    toast("Recuperamos o relato que você estava preenchendo.", {
+      description: recuperado.current.tinhaFotos
+        ? "O texto voltou. As fotos precisam ser tiradas de novo."
+        : undefined,
+      duration: 12_000,
+      action: {
+        label: "Começar do zero",
+        onClick: () => {
+          limparRascunho(userId);
+          dispatch({ type: "novoRelato" });
+        },
+      },
+    });
+  }, [userId]);
   const [relatoAberto, setRelatoAberto] = useState<DiarioRelatoRow | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erroDeEnvio, setErroDeEnvio] = useState<string | null>(null);
 
-  const hoje = useMemo(() => hojeISO(), []);
   const dia = dataDoRelato(state.dataEscolha, hoje);
   const relator =
     (user?.user_metadata?.display_name as string | undefined) ||
@@ -230,6 +282,7 @@ export default function DiarioObra() {
         setErroDeEnvio(res.message);
         return;
       }
+      limparRascunho(userId);
       dispatch({ type: "enviado", offline: res.status === "na_fila" });
     } catch (err) {
       console.error("[Diario] Falha ao guardar o relato no aparelho:", err);
@@ -242,6 +295,7 @@ export default function DiarioObra() {
   const novoRelato = () => {
     fotos.current.clear();
     setErroDeEnvio(null);
+    limparRascunho(userId);
     dispatch({ type: "novoRelato" });
   };
 

@@ -114,6 +114,8 @@ const notes = [
 
 describe("InternalNotesCard", () => {
   beforeEach(() => {
+    // O texto em andamento fica guardado no aparelho; cada teste começa limpo.
+    localStorage.clear();
     vi.clearAllMocks();
     mockedRole.mockReturnValue(roleState(["cs"]));
     mockedAuth.mockReturnValue({

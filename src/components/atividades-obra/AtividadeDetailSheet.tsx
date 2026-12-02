@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTextDraft } from "@/hooks/useTextDraft";
 import {
   Sheet,
   SheetContent,
@@ -85,7 +86,10 @@ export function AtividadeDetailSheet({
     deleteComment,
   } = useObraTaskComments(task?.id);
   const { data: staffUsers = [] } = useStaffUsers();
-  const [newComment, setNewComment] = useState("");
+  // Comentário em andamento fica guardado no aparelho até o envio dar certo.
+  const [newComment, setNewComment, clearComment] = useTextDraft(
+    task?.id ? `comentario-atividade-${task.id}` : null,
+  );
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const getMemberName = (userId: string | null) => {
@@ -105,8 +109,7 @@ export function AtividadeDetailSheet({
 
   const handleAddComment = () => {
     if (!newComment.trim()) return;
-    addComment.mutate(newComment.trim());
-    setNewComment("");
+    addComment.mutate(newComment.trim(), { onSuccess: clearComment });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

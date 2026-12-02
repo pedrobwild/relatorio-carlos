@@ -304,3 +304,48 @@ describe("DailyLogInline — seção unificada Serviços e prestadores", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("DailyLogInline — rascunho no aparelho", () => {
+  const CHAVE = "bwild-draft-dailylog-proj-1-2026-04-27";
+
+  it("recupera o que foi escrito e não salvo, e deixa descartar", async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(
+      CHAVE,
+      JSON.stringify({
+        notes: "Vazamento no banheiro, aguardando encanador",
+        planning: "",
+        services: [],
+        workers: [],
+      }),
+    );
+    mockUseProjectDailyLog.mockReturnValue({ data: makeLog(), isLoading: false });
+
+    renderWithClient(<DailyLogInline {...baseProps} />);
+
+    expect(
+      await screen.findByText(/Recuperamos o que você tinha escrito/),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Descartar rascunho" }));
+    expect(
+      screen.queryByText(/Recuperamos o que você tinha escrito/),
+    ).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(CHAVE)).toBeNull();
+  });
+
+  it("sem rascunho (ou igual ao servidor) não mostra aviso nem grava nada", async () => {
+    mockUseProjectDailyLog.mockReturnValue({
+      data: makeLog({ notes: "Tudo certo" }),
+      isLoading: false,
+    });
+
+    const { unmount } = renderWithClient(<DailyLogInline {...baseProps} />);
+
+    expect(
+      screen.queryByText(/Recuperamos o que você tinha escrito/),
+    ).not.toBeInTheDocument();
+    unmount();
+    expect(window.localStorage.getItem(CHAVE)).toBeNull();
+  });
+});

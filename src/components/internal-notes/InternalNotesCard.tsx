@@ -10,6 +10,7 @@
  * Fica FORA do `reportRef` do Index — não pode entrar no PDF do relatório.
  */
 import { useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { useTextDraft } from "@/hooks/useTextDraft";
 import {
   AtSign,
   Loader2,
@@ -366,7 +367,9 @@ export function InternalNotesCard({
   const setPinned = useSetInternalNotePinned();
   const deleteNote = useDeleteInternalNote();
 
-  const [body, setBody] = useState("");
+  // O texto da observação fica guardado no aparelho até ser enviado: se a
+  // página fechar no meio, ele volta ao reabrir a obra.
+  const [body, setBody] = useTextDraft(`nota-interna-${projectId}`);
   const [category, setCategory] =
     useState<InternalNoteCategory>(DEFAULT_CATEGORY);
   const [pin, setPin] = useState(true);

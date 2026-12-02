@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { useTextDraft } from "@/hooks/useTextDraft";
 import { DeleteTaskDialog } from "@/components/atividades-obra/DeleteTaskDialog";
 import { useParams, useNavigate } from "react-router-dom";
 import {
@@ -115,7 +116,10 @@ export default function AtividadeDetalhe() {
   } = useObraTaskSubtasks(taskId);
   const { data: staffUsers = [] } = useStaffUsers();
 
-  const [newComment, setNewComment] = useState("");
+  // Comentário em andamento fica guardado no aparelho até o envio dar certo.
+  const [newComment, setNewComment, clearComment] = useTextDraft(
+    taskId ? `comentario-atividade-${taskId}` : null,
+  );
   const [historyOpen, setHistoryOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editingDescription, setEditingDescription] = useState(false);
@@ -137,8 +141,7 @@ export default function AtividadeDetalhe() {
   const handleAddComment = (text?: string) => {
     const content = text || newComment.trim();
     if (!content) return;
-    addComment.mutate(content);
-    if (!text) setNewComment("");
+    addComment.mutate(content, { onSuccess: text ? undefined : clearComment });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
