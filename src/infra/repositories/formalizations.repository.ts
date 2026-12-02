@@ -116,7 +116,7 @@ export async function addEvent(
       formalization_id: formalizationId,
       event_type: eventType,
       actor_user_id: actorUserId,
-      meta,
+      meta: meta ?? {},
     });
     return { data: null, error };
   });
