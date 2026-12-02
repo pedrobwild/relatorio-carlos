@@ -141,7 +141,20 @@ export const generateWeeklyReports = (
   // Cap report generation at the project end date so the timeline does not
   // keep producing empty weeks after the project's planned/actual conclusion.
   const rawReportDate = parseLocalDate(reportDate);
-  const endCap = projectEndDate ? parseLocalDate(projectEndDate) : null;
+  // O teto só vale para obra de fato concluída (todas as atividades com
+  // término real). Obra em andamento que passou da data prevista continua
+  // ganhando semanas até hoje — antes a linha do tempo congelava na entrega
+  // prevista e o cliente de obra atrasada deixava de ver as semanas atuais.
+  const obraConcluida =
+    activities.length > 0 && activities.every((a) => !!a.actualEnd);
+  const ultimoTerminoReal = obraConcluida
+    ? activities.map((a) => a.actualEnd).sort().at(-1)
+    : undefined;
+  const fimDaObra =
+    projectEndDate && ultimoTerminoReal && ultimoTerminoReal > projectEndDate
+      ? ultimoTerminoReal
+      : projectEndDate;
+  const endCap = obraConcluida && fimDaObra ? parseLocalDate(fimDaObra) : null;
   const currentReportDate =
     endCap && isBefore(endCap, rawReportDate) ? endCap : rawReportDate;
   const reports: ExtendedWeeklyReport[] = [];
