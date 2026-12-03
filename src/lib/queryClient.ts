@@ -157,6 +157,11 @@ const errorMessages: Record<string, string> = {
 // Network error patterns for retry detection
 const networkErrorPatterns = [
   "failed to fetch",
+  // Safari/iPhone: é assim que uma requisição que caiu aparece.
+  "load failed",
+  "network connection was lost",
+  "internet connection appears to be offline",
+  "could not connect to the server",
   "network error",
   "networkerror",
   "timeout",

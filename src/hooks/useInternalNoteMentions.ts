@@ -3,7 +3,7 @@
  * Só equipe: o banco não devolve nada disso ao cliente, e as consultas nem
  * são feitas sem a permissão `internal_notes:view`.
  */
-import { useEffect, useId, useMemo } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/infra/supabase";
@@ -12,6 +12,7 @@ import {
   type InternalNoteMention,
   type OpenInternalNoteMention,
 } from "@/infra/repositories/internalNoteMentions.repository";
+import { recordClientError } from "@/infra/repositories/clientErrors.repository";
 import { useAuth } from "@/hooks/useAuth";
 import { useCanFeature } from "@/hooks/useCan";
 import { mapError } from "@/lib/errorMapping";
@@ -104,19 +105,38 @@ function useInvalidateMentions() {
 /** Marca pessoas da equipe em uma observação (quem escreveu a observação). */
 export function useSetNoteMentions() {
   const invalidate = useInvalidateMentions();
-  return useMutation({
+  const mutation = useMutation({
     mutationFn: async ({ noteId, userIds }: { noteId: string; userIds: string[] }) =>
       unwrap(await internalNoteMentionsRepo.setMentions(noteId, userIds)),
     onSuccess: (avisados) => {
       void invalidate();
       if (avisados > 0) toast.success(avisados === 1 ? "1 pessoa avisada" : `${avisados} pessoas avisadas`);
     },
-    onError: (e) => {
+    onError: (e, vars) => {
+      const mapped = mapError(e);
+      // Fica registrado para dar para investigar depois (antes este erro só
+      // aparecia na tela de quem o viu).
+      void recordClientError({
+        context: "internal_notes.set_mentions",
+        message: mapped.technicalDetails || mapped.userMessage,
+        errorCode: mapped.code,
+        extra: { kind: mapped.kind, noteId: vars.noteId, pessoas: vars.userIds.length },
+      });
+      // A observação já foi gravada e a caixa de texto esvaziada: sem este
+      // botão a pessoa não tinha como refazer a marcação.
       toast.error("A observação foi registrada, mas não deu para marcar as pessoas.", {
-        description: mapError(e).userMessage,
+        description: mapped.userMessage,
+        duration: 30_000,
+        action: {
+          label: "Tentar de novo",
+          onClick: () => retryRef.current?.(vars),
+        },
       });
     },
   });
+  const retryRef = useRef<typeof mutation.mutate>();
+  retryRef.current = mutation.mutate;
+  return mutation;
 }
 
 /** Resolve uma pendência (só quem foi marcado), com resposta opcional. */
