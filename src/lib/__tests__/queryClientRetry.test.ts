@@ -111,4 +111,12 @@ describe("retry global x erros do Postgres", () => {
     expect(retryMutation(2, rede)).toBe(true);
     expect(retryMutation(3, rede)).toBe(false);
   });
+
+  it("queda de rede no iPhone (Safari: \"Load failed\") também é retentável", () => {
+    // Forma que chega do repositório: erro sintético com code "UNKNOWN".
+    const safari = { message: "Load failed", details: "", hint: "", code: "UNKNOWN" };
+    expect(retryMutation(0, safari)).toBe(true);
+    expect(retryMutation(0, new TypeError("The network connection was lost."))).toBe(true);
+    expect(retryQuery(0, new TypeError("Load failed"))).toBe(true);
+  });
 });

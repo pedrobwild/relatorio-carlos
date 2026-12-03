@@ -80,6 +80,12 @@ describe("mapError", () => {
   });
 
   describe("network / offline", () => {
+    it('detecta a queda de rede do Safari/iPhone ("Load failed")', () => {
+      expect(mapError(new TypeError("Load failed")).kind).toBe("network");
+      expect(mapError({ message: "The network connection was lost." }).kind).toBe("network");
+      expect(mapError({ message: "Load failed" }).userMessage).not.toMatch(/Algo não saiu como esperado/);
+    });
+
     it('detects "Failed to fetch"', () => {
       const r = mapError({ message: "Failed to fetch" });
       expect(r.kind).toBe("network");

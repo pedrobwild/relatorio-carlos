@@ -88,7 +88,12 @@ const PATTERNS: PatternRule[] = [
 
   // --- Network / offline / timeout ---
   {
-    pattern: /failed\s*to\s*fetch|network\s*error|networkerror|net::err/i,
+    // "Load failed" e "network connection was lost" são como o Safari (iPhone)
+    // descreve uma requisição que caiu — o equivalente ao "Failed to fetch"
+    // do Chrome. Sem eles, queda de sinal no celular virava erro genérico e
+    // a gravação não era repetida.
+    pattern:
+      /failed\s*to\s*fetch|load\s*failed|network\s*connection\s*was\s*lost|could\s*not\s*connect\s*to\s*the\s*server|network\s*error|networkerror|net::err/i,
     kind: "network",
     userMessage:
       "Não foi possível conectar ao servidor. Verifique sua internet.",
