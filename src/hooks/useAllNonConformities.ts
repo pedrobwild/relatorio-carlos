@@ -16,7 +16,8 @@ export function useAllNonConformities() {
       const [ncsResult, profilesResult, projectsResult] = await Promise.all([
         supabase
           .from("non_conformities")
-          .select("*")
+          .select("*, project:projects!inner(id)")
+          .is("project.deleted_at", null)
           .order("created_at", { ascending: false }),
         supabase.from("users_profile").select("id, nome"),
         supabase.from("projects").select("id, name").is("deleted_at", null),

@@ -46,6 +46,7 @@ export function useAllActivities() {
       const { data, error } = await supabase
         .from("obra_tasks")
         .select("*, projects!inner(name), obra_task_subtasks(count)")
+        .is("projects.deleted_at", null)
         .order("created_at", { ascending: false });
 
       if (error) throw error;

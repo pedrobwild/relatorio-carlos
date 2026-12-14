@@ -183,8 +183,9 @@ export function useScheduleAlerts() {
       const { data, error: queryError } = await supabase
         .from("project_activities")
         .select(
-          "id, project_id, description, etapa, planned_start, planned_end, actual_start, actual_end, projects:project_id(id, name)",
+          "id, project_id, description, etapa, planned_start, planned_end, actual_start, actual_end, projects:project_id!inner(id, name)",
         )
+        .is("projects.deleted_at", null)
         .gte("planned_start", lookback)
         .or(
           `and(actual_start.is.null,planned_start.lte.${today}),and(actual_end.is.null,planned_end.lte.${today})`,
@@ -326,8 +327,9 @@ export function useScheduleAlertsSummary(): ScheduleAlertSummary & {
       const { data, error: queryError } = await supabase
         .from("project_activities")
         .select(
-          "id, project_id, description, etapa, planned_start, planned_end, actual_start, actual_end, projects:project_id(id, name)",
+          "id, project_id, description, etapa, planned_start, planned_end, actual_start, actual_end, projects:project_id!inner(id, name)",
         )
+        .is("projects.deleted_at", null)
         .gte("planned_start", lookback)
         .or(
           `and(actual_start.is.null,planned_start.lte.${today}),and(actual_end.is.null,planned_end.lte.${today})`,

@@ -68,9 +68,9 @@ export type InternalScheduleItemWithCustomer = InternalScheduleItem & {
 const REFS_SELECT =
   "*, responsible:users_profile!internal_schedule_items_responsible_user_id_fkey(id, nome), fornecedor:fornecedores!internal_schedule_items_fornecedor_id_fkey(id, nome)";
 
-const WITH_PROJECT_SELECT = `${REFS_SELECT}, project:projects!internal_schedule_items_project_id_fkey(id, name, status)`;
+const WITH_PROJECT_SELECT = `${REFS_SELECT}, project:projects!internal_schedule_items_project_id_fkey!inner(id, name, status)`;
 
-const WITH_CUSTOMER_SELECT = `${REFS_SELECT}, project:projects!internal_schedule_items_project_id_fkey(id, name, status, project_customers!project_customers_project_id_fkey(customer_name))`;
+const WITH_CUSTOMER_SELECT = `${REFS_SELECT}, project:projects!internal_schedule_items_project_id_fkey!inner(id, name, status, project_customers!project_customers_project_id_fkey(customer_name))`;
 
 export const internalScheduleRepo = {
   /** Cronograma interno da obra, na ordem do cronograma. */
@@ -256,6 +256,7 @@ export const internalScheduleRepo = {
       return (await supabase
         .from("internal_schedule_items")
         .select(WITH_CUSTOMER_SELECT)
+        .is("project.deleted_at", null)
         .or(
           `and(planned_start.lte.${to},planned_end.gte.${from}),and(actual_start.gte.${from},actual_start.lte.${to})`,
         )
@@ -272,6 +273,7 @@ export const internalScheduleRepo = {
       return (await supabase
         .from("internal_schedule_items")
         .select(WITH_PROJECT_SELECT)
+        .is("project.deleted_at", null)
         .gte("planned_start", from)
         .lte("planned_start", to)
         .is("actual_end", null)
@@ -289,6 +291,7 @@ export const internalScheduleRepo = {
       return (await supabase
         .from("internal_schedule_items")
         .select(WITH_PROJECT_SELECT)
+        .is("project.deleted_at", null)
         .eq("responsible_user_id", userId)
         .is("actual_end", null)
         .order("planned_end", { ascending: true })
@@ -304,7 +307,8 @@ export const internalScheduleRepo = {
     return executeListQuery<Pick<InternalScheduleItem, "project_id">>(async () => {
       return await supabase
         .from("internal_schedule_items")
-        .select("project_id")
+        .select("project_id, project:projects!internal_schedule_items_project_id_fkey!inner(id)")
+        .is("project.deleted_at", null)
         .is("responsible_user_id", null)
         .gte("planned_start", from)
         .lte("planned_start", to);
@@ -317,6 +321,7 @@ export const internalScheduleRepo = {
       return (await supabase
         .from("internal_schedule_items")
         .select(WITH_PROJECT_SELECT)
+        .is("project.deleted_at", null)
         .lte("planned_start", to)
         .gte("planned_end", from)
         .order("planned_start", { ascending: true })) as unknown as {
@@ -332,6 +337,7 @@ export const internalScheduleRepo = {
       return (await supabase
         .from("internal_schedule_items")
         .select(WITH_PROJECT_SELECT)
+        .is("project.deleted_at", null)
         .lt("planned_end", before)
         .is("actual_end", null)
         .order("planned_end", { ascending: true })) as unknown as {

@@ -9,13 +9,32 @@
  *
  * RLS: só equipe com acesso à obra (20260628073734 / 20261011120000).
  */
-import { supabase, executeQuery } from "./base.repository";
+import { supabase, executeQuery, executeListQuery } from "./base.repository";
 import type { Json, Tables, TablesInsert } from "@/integrations/supabase/types";
 
 export type ProjectPurchaseRow = Tables<"project_purchases">;
 export type CreatePurchaseInput = Omit<TablesInsert<"project_purchases">, "created_by">;
 
 export const purchasesRepo = {
+  /** Calendário de compras: apenas obras não arquivadas, sem alterar o histórico. */
+  async listCalendar() {
+    return executeListQuery(async () => {
+      const { data, error } = await supabase
+        .from("project_purchases")
+        .select("*, project:projects!inner(name, project_customers(customer_name))")
+        .is("project.deleted_at", null)
+        .order("planned_purchase_date", { ascending: true });
+      return {
+        data: (data ?? []).map(({ project, ...purchase }) => ({
+          ...purchase,
+          project_name: project.name || "Projeto",
+          customer_name: project.project_customers?.[0]?.customer_name?.trim() || null,
+        })),
+        error,
+      };
+    });
+  },
+
   /** Cria a solicitação de compra; `created_by` é quem está logado. */
   async create(input: CreatePurchaseInput, createdBy: string) {
     return executeQuery<ProjectPurchaseRow>(async () => {

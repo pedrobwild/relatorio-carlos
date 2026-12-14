@@ -14,7 +14,7 @@ const h = vi.hoisted(() => {
   };
   const builder = (): Record<string, unknown> => {
     const b: Record<string, unknown> = {};
-    for (const m of ["select", "insert", "update", "upsert", "delete", "eq", "neq", "in", "gte", "lte", "order", "limit", "single"]) {
+    for (const m of ["select", "insert", "update", "upsert", "delete", "eq", "neq", "is", "in", "gte", "lte", "order", "limit", "single"]) {
       b[m] = (...args: unknown[]) => {
         state.calls.push({ method: m, args });
         return b;
@@ -139,7 +139,7 @@ describe("opsRepo", () => {
   it("listDay traz obra, etapa e prestador numa consulta só", async () => {
     await opsRepo.listDay("2026-10-14");
     const sel = String(find("select")[0].args[0]);
-    expect(sel).toContain("project:projects(id, name)");
+    expect(sel).toContain("project:projects!inner(id, name)");
     expect(sel).toContain("stage:internal_schedule_items(description)");
     expect(sel).toContain("fornecedor:fornecedores(nome)");
   });

@@ -133,8 +133,9 @@ async function fetchMyNcs(userId: string): Promise<InboxItem[]> {
   const { data, error } = await supabase
     .from("non_conformities")
     .select(
-      "id, title, deadline, severity, status, project_id, projects:project_id(id, name)",
+      "id, title, deadline, severity, status, project_id, projects:project_id!inner(id, name)",
     )
+    .is("projects.deleted_at", null)
     .eq("responsible_user_id", userId)
     .in("status", [
       "open",
@@ -165,8 +166,9 @@ async function fetchMyTickets(userId: string): Promise<InboxItem[]> {
   const { data, error } = await supabase
     .from("cs_tickets")
     .select(
-      "id, situation, severity, status, updated_at, project_id, projects:project_id(id, name)",
+      "id, situation, severity, status, updated_at, project_id, projects:project_id!inner(id, name)",
     )
+    .is("projects.deleted_at", null)
     .eq("responsible_user_id", userId)
     .neq("status", "concluido")
     .order("updated_at", { ascending: true })
@@ -207,13 +209,15 @@ async function fetchPendingSignatures(): Promise<InboxItem[]> {
   );
   const nameMap = new Map<string, string>();
   if (projectIds.length > 0) {
-    const { data: projs } = await supabase
+    const { data: projs, error: projectsError } = await supabase
       .from("projects")
       .select("id, name")
-      .in("id", projectIds);
+      .in("id", projectIds)
+      .is("deleted_at", null);
+    if (projectsError) throw projectsError;
     (projs ?? []).forEach((p) => nameMap.set(p.id, p.name));
   }
-  return (data ?? []).map((row) => ({
+  return (data ?? []).filter((row) => row.project_id && nameMap.has(row.project_id)).map((row) => ({
     id: `form-${row.id}`,
     kind: "formalizacao" as InboxKind,
     title: row.title ?? "Formalização sem título",
@@ -313,8 +317,9 @@ async function fetchMyPunchItems(userId: string): Promise<InboxItem[]> {
   const { data: mine, error: mineErr } = await supabase
     .from("punch_items")
     .select(
-      "id, ambiente, descricao, due_date, status, project_id, projects:project_id(id, name)",
+      "id, ambiente, descricao, due_date, status, project_id, projects:project_id!inner(id, name)",
     )
+    .is("projects.deleted_at", null)
     .eq("responsible_user_id", userId)
     .neq("status", "verificado")
     .is("deleted_at", null)
@@ -337,8 +342,9 @@ async function fetchMyPunchItems(userId: string): Promise<InboxItem[]> {
     const { data, error } = await supabase
       .from("punch_items")
       .select(
-        "id, ambiente, descricao, due_date, status, project_id, projects:project_id(id, name)",
+        "id, ambiente, descricao, due_date, status, project_id, projects:project_id!inner(id, name)",
       )
+      .is("projects.deleted_at", null)
       .in("project_id", projectIds)
       .is("responsible_user_id", null)
       .eq("status", "aberto")

@@ -92,9 +92,10 @@ export function useCsTickets() {
           id, project_id, situation, description, severity, status,
           action_plan, responsible_user_id, created_by, resolved_at,
           created_at, updated_at,
-          project:projects ( id, name )
+          project:projects!inner ( id, name )
           `,
         )
+        .is("project.deleted_at", null)
         .order("created_at", { ascending: false });
 
       if (error) throw error;

@@ -101,7 +101,7 @@ export function isAlreadyExistsError(error: unknown): boolean {
 }
 
 const DAY_SELECT =
-  "*, activity:ops_activities(id, title, status, stage_id, project_id, is_critical, stage:internal_schedule_items(description)), project:projects(id, name), fornecedor:fornecedores(nome)";
+  "*, activity:ops_activities(id, title, status, stage_id, project_id, is_critical, stage:internal_schedule_items(description)), project:projects!inner(id, name), fornecedor:fornecedores(nome)";
 
 export const opsRepo = {
   // ---------------- atividades ----------------
@@ -154,6 +154,7 @@ export const opsRepo = {
       let q = supabase
         .from("ops_assignments")
         .select(DAY_SELECT)
+        .is("project.deleted_at", null)
         .eq("work_date", date);
       if (userId) q = q.eq("user_id", userId);
       return await q.order("created_at", { ascending: true });

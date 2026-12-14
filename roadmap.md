@@ -11,3 +11,8 @@
 
 ## Erros de verificação das funções
 - [x] Corrigir resolução do Resend nas duas funções legadas e importação do QR Code; três verificações Deno passaram, QR Code gerado e prévia com build OK, sem publicar nem enviar e-mails.
+
+## Obras arquivadas nas listas operacionais
+- [x] Conferir listas principais, vínculos, calendários, alertas e consultas em produção.
+- [x] Corrigir somente consultas operacionais sem filtro, preservando lixeira e histórico.
+- [x] Testar filtros de arquivamento: 20 regressões novas, 2.159 testes totais passaram; oito listas conferidas na prévia, sem obras arquivadas.

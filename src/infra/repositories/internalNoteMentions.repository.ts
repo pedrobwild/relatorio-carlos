@@ -74,8 +74,9 @@ export const internalNoteMentionsRepo = {
     return executeListQuery<OpenInternalNoteMention>(async () => {
       const { data, error } = await unsafeFrom(TABLE)
         .select(
-          "*, project:projects(id, name, painel_responsavel_id), note:project_internal_notes(body, category)",
+          "*, project:projects!inner(id, name, painel_responsavel_id), note:project_internal_notes(body, category)",
         )
+        .is("project.deleted_at", null)
         .is("resolved_at", null)
         .is("archived_at", null)
         .order("created_at", { ascending: true })

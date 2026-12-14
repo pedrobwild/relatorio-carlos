@@ -51,7 +51,7 @@ async function fetchPurchasesByCreation(
       estimated_cost,
       supplier_name,
       created_at,
-      projects:project_id (
+      projects:project_id!inner (
         name,
         project_customers!project_customers_project_id_fkey (
           customer_name
@@ -59,6 +59,7 @@ async function fetchPurchasesByCreation(
       )
     `,
     )
+    .is("projects.deleted_at", null)
     .gte("created_at", startISO)
     .lt("created_at", endISO)
     .order("created_at", { ascending: false });

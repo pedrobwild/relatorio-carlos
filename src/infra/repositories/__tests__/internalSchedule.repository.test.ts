@@ -152,7 +152,7 @@ describe("internalScheduleRepo", () => {
     h.state.calls = [];
     await internalScheduleRepo.listStartingBetween("2026-11-02", "2026-11-16", 500);
     expect(find("gte")[0].args).toEqual(["planned_start", "2026-11-02"]);
-    expect(find("is")[0].args).toEqual(["actual_end", null]);
+    expect(find("is").map((c) => c.args)).toContainEqual(["actual_end", null]);
     expect(find("limit")[0].args).toEqual([500]);
 
     h.state.calls = [];
@@ -161,7 +161,7 @@ describe("internalScheduleRepo", () => {
 
     h.state.calls = [];
     await internalScheduleRepo.listUnassignedStarting("2026-11-02", "2026-11-16");
-    expect(find("is")[0].args).toEqual(["responsible_user_id", null]);
+    expect(find("is").map((c) => c.args)).toContainEqual(["responsible_user_id", null]);
 
     h.state.calls = [];
     await internalScheduleRepo.listOpenEndingBefore("2026-11-02");
