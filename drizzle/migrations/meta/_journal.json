@@ -92,6 +92,13 @@
       "when": 1795547278242,
       "tag": "0012_project_templates_staff_only_read",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797257816160,
+      "tag": "0013_exclude_archived_user_projects_summary",
+      "breakpoints": true
     }
   ]
 }
